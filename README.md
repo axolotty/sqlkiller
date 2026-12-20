@@ -1,119 +1,51 @@
 # 🗡️ sqlkiller - Suppresseur de requêtes SQL trop longues
 
-![Bash](https://img.shields.io/badge/Bash-5%2B-informational?style=for-the-badge)
+![Bash](https://img.shields.io/badge/Bash-4%2B-informational?style=for-the-badge)
 ![MySQL](https://img.shields.io/badge/MySQL-MariaDB-4479A1?style=for-the-badge)
-![Linux](https://img.shields.io/badge/Linux-Debian%2FUbuntu-orange?style=for-the-badge)
 ![systemd](https://img.shields.io/badge/systemd-service-green?style=for-the-badge)
-![Licence](https://img.shields.io/badge/Licence-MIT-green?style=for-the-badge)
+![Licence](https://img.shields.io/badge/Licence-Unlicense-green?style=for-the-badge)
 
-Script Bash qui surveille en continu le processlist MySQL/MariaDB et tue automatiquement toutes les requêtes `SELECT` dépassant 150 secondes d'exécution. Fourni avec un fichier service systemd pour un démarrage automatique.
-
-> Voir aussi le repo jumeau [`killersql`](https://github.com/Axolotty/killersql) qui propose une version sans service systemd.
-
----
-
-## Fonctionnalités
-
-- Surveillance continue du processlist MySQL/MariaDB (toutes les 10 secondes)
-- Kill automatique des requêtes `SELECT` dépassant le seuil configuré (défaut : 180s)
-- Journalisation dans `/var/log/killerrequests`
-- Arrêt propre si le service systemd est stoppé
-- Validation du seuil de temps (arrêt si valeur invalide)
-
----
+Script Bash qui tue les requêtes `SELECT` MySQL/MariaDB trop longues, en un passage ou en continu avec systemd. Remplace aussi l'ancien dépôt `killersql`.
 
 ## Prérequis
 
-- Bash 5+
-- MySQL ou MariaDB
-- Utilisateur MySQL avec droits `PROCESS` et `SUPER` (ou `KILL`)
-- systemd (pour le service)
-
----
+- Bash 4+ et un client `mysql` ou `mariadb`
+- Un utilisateur SQL qui voit et tue les requêtes des autres : `PROCESS` et `CONNECTION ADMIN` (MariaDB 10.5+), `CONNECTION_ADMIN` (MySQL 8), `SUPER` sur les versions plus anciennes
 
 ## Installation
 
 ```bash
-git clone https://github.com/Axolotty/sqlkiller.git
+git clone https://github.com/axolotty/sqlkiller.git
 cd sqlkiller
+sudo install -m 755 sqlquerykiller.sh /etc/sqlquerykiller.sh
+sudo install -m 600 sqlkiller.cnf.example /etc/sqlkiller.cnf
+sudo nano /etc/sqlkiller.cnf    # hôte, utilisateur, mot de passe
 ```
 
-### 1. Configurer les variables
+Le mot de passe reste dans ce fichier, lisible par root seul : il n'apparaît ni dans le script, ni dans la liste des processus.
 
-Ouvrir `sqlquerykiller.sh` et renseigner les informations de connexion :
+> **Mise à jour depuis l'ancienne version :** les variables `host`, `user`, `password` et `port` du script n'existent plus. Reporte-les dans `/etc/sqlkiller.cnf`, et réinstalle aussi le fichier `.service`.
+
+## Utilisation
 
 ```bash
-host="localhost"
-password="mon_mot_de_passe"
-user="root"
-port="3306"
-wanttime=180    # Durée max en secondes avant kill
+sudo /etc/sqlquerykiller.sh 150          # un seul passage, seuil de 150 s
+sudo /etc/sqlquerykiller.sh --loop 150   # en continu, toutes les 10 s
 ```
 
-### 2. Copier le script dans un dossier PATH
+`SQLKILLER_CNF=/chemin/fichier.cnf` permet d'utiliser un autre fichier de connexion.
 
-```bash
-sudo cp sqlquerykiller.sh /etc/sqlquerykiller.sh
-sudo chmod +x /etc/sqlquerykiller.sh
-```
-
-### 3. Installer le service systemd
+### En service
 
 ```bash
 sudo cp requestkillerSQL.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable requestkillerSQL.service
-sudo systemctl start requestkillerSQL.service
+sudo systemctl enable --now requestkillerSQL.service
+journalctl -u requestkillerSQL -f
 ```
 
-> **Important :** Si vous modifiez le chemin du script, mettre à jour le fichier `.service` en conséquence.
-
----
-
-## Utilisation
-
-### Gestion du service
-
-```bash
-# Démarrer
-sudo systemctl start requestkillerSQL.service
-
-# Vérifier le statut
-sudo systemctl status requestkillerSQL.service
-
-# Voir les logs
-tail -f /var/log/killerrequests
-
-# Arrêter
-sudo systemctl stop requestkillerSQL.service
-```
-
-### Lancement manuel (sans systemd)
-
-```bash
-sudo ./sqlquerykiller.sh
-```
-
----
-
-## Exemple de log
-
-```
-[15-01-24_14:32:01] Aucune requête trouvé avec le temps maximal indiqué : 180 seconde(s)
-[15-01-24_16:10:44] KILL 1687;
-```
-
----
-
-## Fichiers du projet
-
-| Fichier | Description |
-|---------|-------------|
-| `sqlquerykiller.sh` | Script principal de surveillance et kill |
-| `requestkillerSQL.service` | Fichier service systemd |
-
----
+Le seuil du service est de 180 s : il se change dans la ligne `ExecStart`. Seules les requêtes tuées et les erreurs sont journalisées.
 
 ## Licence
 
-MIT © Axolotty
+Domaine public ([Unlicense](LICENSE)).

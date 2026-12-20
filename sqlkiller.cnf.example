@@ -1,0 +1,6 @@
+[client]
+host=localhost
+port=3306
+user=sqlkiller
+# Guillemets nécessaires si le mot de passe contient un dièse.
+password=""

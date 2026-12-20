@@ -1,12 +1,12 @@
 [Unit]
-Description=Kill des requêtes supérieur à 2 min 30
-ConditionFileIsExecutable=/etc/sqlquerykiller.sh
-After=network.target
+Description=Kill des requêtes SELECT de plus de 180 s
+After=network-online.target
+Wants=network-online.target
 
 [Service]
-Type=simple
-ExecStart=/etc/sqlquerykiller.sh &
-RemainAfterExit=yes
+ExecStart=/etc/sqlquerykiller.sh --loop 180
+Restart=on-failure
+RestartSec=10
 
 [Install]
 WantedBy=multi-user.target
